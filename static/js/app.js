@@ -395,3 +395,31 @@ function getFolderColor(folder) {
     const btn = document.querySelector(`.nav-btn[data-folder="${folder}"]`);
     return (btn && btn.dataset.color) ? btn.dataset.color : '#3b82f6';
 }
+
+// ===== Power Off =====
+const powerOffBtn = document.getElementById('power-off-btn');
+if (powerOffBtn) {
+    powerOffBtn.addEventListener('click', () => {
+        const pwd = prompt('Enter power off password:');
+        if (pwd === 'aninit') {
+            if (confirm('Do you actually want to power off the PC?')) {
+                fetch('/api/poweroff', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pwd })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        alert('Powering off PC...');
+                    } else {
+                        alert('Failed to power off: ' + data.message);
+                    }
+                })
+                .catch(() => alert('Network error during power off request.'));
+            }
+        } else if (pwd !== null) {
+            alert('Incorrect password.');
+        }
+    });
+}

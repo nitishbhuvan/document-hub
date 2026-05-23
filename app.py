@@ -303,6 +303,21 @@ def thumb_for_path():
 
 # ===== Conversion & Viewing Routes =====
 
+@app.route('/api/poweroff', methods=['POST'])
+def api_poweroff():
+    """Power off the hosting PC."""
+    data = request.get_json(force=True, silent=True) or {}
+    if data.get('password') != 'aninit':
+        return jsonify({"status": "error", "message": "Unauthorized"}), 403
+    
+    try:
+        # Command for Ubuntu/Linux to power off
+        subprocess.Popen(['poweroff'])
+        return jsonify({"status": "ok"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
 @app.route('/api/convert', methods=['POST'])
 def api_convert():
     """Convert a file to PDF. Returns status immediately, conversion runs async."""
