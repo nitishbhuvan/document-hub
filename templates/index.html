@@ -20,7 +20,7 @@
                 <button id="search-btn"><i class="fas fa-arrow-right"></i></button>
                 <button id="clear-search" style="display:none;"><i class="fas fa-times"></i></button>
             </div>
-            <div class="header-stats" id="header-stats">
+            <div class="header-stats">
                 <span id="total-files">0 files</span>
             </div>
         </div>
@@ -29,66 +29,103 @@
     <nav class="folder-nav" id="folder-nav">
         <div class="container">
             <button class="nav-btn active" data-folder="all"><i class="fas fa-th-large"></i> All</button>
-            {% for folder in folders %}
-            <button class="nav-btn" data-folder="{{ folder }}">
-                <span class="folder-dot" style="background:{{ folder_colors.get(folder, '#999') }}"></span>
-                {{ folder.replace('-', ' ').title() }}
+            {% for folder in top_folders %}
+            <button class="nav-btn" data-folder="{{ folder }}" data-color="{{ folder_colors[folder] }}">
+                <span class="folder-dot" style="background:{{ folder_colors[folder] }}"></span>
+                {{ folder.replace('-', ' ').replace('_', ' ').title() }}
             </button>
             {% endfor %}
         </div>
     </nav>
 
     <main class="container">
+        <!-- Search info bar -->
         <div id="search-info" class="search-info" style="display:none;">
             <span id="search-results-count"></span>
             <span id="search-query-display"></span>
         </div>
 
+        <!-- Main file grid -->
         <div id="file-grid">
-            {% for folder in folders %}
-            {% set outer_loop = loop %}
-            <div class="folder-section" data-folder="{{ folder }}">
-                <div class="folder-header" style="border-left-color:{{ folder_colors.get(folder, '#999') }}">
+            {% for top_folder in top_folders %}
+            {% set color = folder_colors[top_folder] %}
+            {% set subfolders = tree[top_folder] %}
+            <div class="folder-section" data-folder="{{ top_folder }}" id="section-{{ top_folder }}">
+                <!-- Top-level folder header (collapsible) -->
+                <div class="folder-header-main" style="border-left-color:{{ color }}"
+                     onclick="toggleSection('{{ top_folder }}')">
                     <h2>
-                        <span class="folder-dot" style="background:{{ folder_colors.get(folder, '#999') }}"></span>
-                        {{ folder.replace('-', ' ').title() }}
-                        <span class="file-count">({{ file_index[folder]|length }})</span>
+                        <span class="folder-dot" style="background:{{ color }}"></span>
+                        {{ top_folder.replace('-', ' ').replace('_', ' ').title() }}
+                        <span class="file-count">({{ folder_totals[top_folder] }} files)</span>
+                        <i class="fas fa-chevron-down toggle-icon" id="toggle-{{ top_folder }}"></i>
                     </h2>
                 </div>
-                {% if file_index[folder] %}
-                <div class="file-grid-inner">
-                    {% for file in file_index[folder] %}
-                    <div class="file-card" data-path="{{ file.path }}" data-name="{{ file.name }}" data-folder="{{ folder }}">
-                        <div class="card-thumb" data-thumb-path="{{ file.path }}">
-                            <div class="thumb-loading">
-                                <i class="fas fa-spinner fa-spin"></i>
+
+                <div class="folder-contents" id="contents-{{ top_folder }}">
+                    {% for subfolder in subfolders | sort %}
+                    {% set files = subfolders[subfolder] %}
+
+                    <!-- Subfolder header -->
+                    {% if subfolder == '' %}
+                        <!-- Files directly in top folder — no subfolder header needed -->
+                    {% else %}
+                    <div class="subfolder-header" style="--folder-color:{{ color }}">
+                        <i class="fas fa-angle-right subfolder-arrow"></i>
+                        <span class="subfolder-label">{{ subfolder.replace('-', ' ').replace('_', ' ').title() }}</span>
+                        <span class="subfolder-count">{{ files | length }}</span>
+                    </div>
+                    {% endif %}
+
+                    <div class="file-grid-inner">
+                        {% for file in files %}
+                        <div class="file-card" data-path="{{ file.path }}" data-name="{{ file.name }}"
+                             data-folder="{{ top_folder }}" data-subfolder="{{ file.subfolder }}">
+                            <div class="card-thumb">
+                                <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
+                            </div>
+                            <div class="card-body">
+                                <div class="card-name" title="{{ file.name }}">{{ file.name }}</div>
+                                <div class="card-meta">
+                                    <span class="badge ext-{{ file.ext | lower }}">{{ file.ext }}</span>
+                                    <span class="file-size">{{ "%.1f" | format(file.size / 1024) }} KB</span>
+                                </div>
+                            </div>
+                            <div class="card-actions">
+                                <button class="btn-open" data-path="{{ file.path }}" title="Open file">
+                                    <i class="fas fa-external-link-alt"></i> Open
+                                </button>
                             </div>
                         </div>
-                        <div class="card-body">
-                            <div class="card-name" title="{{ file.name }}">{{ file.name }}</div>
-                            <div class="card-meta">
-                                <span class="badge ext-{{ file.ext|lower }}">{{ file.ext }}</span>
-                                <span class="file-size">{{ "%.1f"|format(file.size / 1024) }} KB</span>
-                            </div>
-                        </div>
-                        <div class="card-actions">
-                            <button class="btn-open" data-path="{{ file.path }}" title="Open file">
-                                <i class="fas fa-external-link-alt"></i> Open
-                            </button>
-                        </div>
+                        {% endfor %}
                     </div>
                     {% endfor %}
+
+                    {% if not subfolders %}
+                    <div class="empty-folder">
+                        <i class="fas fa-folder-open"></i>
+                        <p>No documents yet. Add files to <strong>study/{{ top_folder }}</strong>.</p>
+                    </div>
+                    {% endif %}
                 </div>
-                {% else %}
-                <div class="empty-folder">
-                    <i class="fas fa-folder-open"></i>
-                    <p>No documents yet. Add files to the <strong>{{ folder }}</strong> folder.</p>
-                </div>
-                {% endif %}
             </div>
             {% endfor %}
+
+            {% if not top_folders %}
+            <div class="no-results" style="display:flex;">
+                <div style="text-align:center; padding:60px 20px;">
+                    <i class="fas fa-folder-open" style="font-size:3em; color:#bdc3c7; margin-bottom:16px;"></i>
+                    <h3 style="color:#7f8c8d;">No folders found</h3>
+                    <p style="color:#95a5a6;">Create folders inside the <strong>study/</strong> directory and add your documents.</p>
+                    <code style="display:inline-block; margin-top:12px; padding:8px 16px; background:#f8f9fa; border-radius:6px; font-size:0.9em;">
+                        mkdir study/my-subject
+                    </code>
+                </div>
+            </div>
+            {% endif %}
         </div>
 
+        <!-- Search results container -->
         <div id="search-results" style="display:none;"></div>
     </main>
 
@@ -102,6 +139,7 @@
         // --- State ---
         let currentFolder = 'all';
         let isSearching = false;
+        let expandedSections = {};  // { folderName: true/false }
 
         // --- DOM refs ---
         const searchInput = document.getElementById('search-input');
@@ -115,36 +153,58 @@
         const headerStats = document.getElementById('total-files');
         const navBtns = document.querySelectorAll('.nav-btn');
 
-        // --- Count total files on load ---
+        // --- Count total files ---
         (function countFiles() {
             const cards = document.querySelectorAll('.file-card');
             headerStats.textContent = cards.length + ' files';
         })();
 
+        // --- Section toggle ---
+        function toggleSection(folder) {
+            const contents = document.getElementById('contents-' + folder);
+            const icon = document.getElementById('toggle-' + folder);
+            if (!contents) return;
+
+            if (expandedSections[folder]) {
+                contents.classList.add('collapsed');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-right');
+                expandedSections[folder] = false;
+            } else {
+                contents.classList.remove('collapsed');
+                icon.classList.remove('fa-chevron-right');
+                icon.classList.add('fa-chevron-down');
+                expandedSections[folder] = true;
+            }
+        }
+
+        // Initialize all sections as expanded
+        document.querySelectorAll('.folder-contents').forEach(el => {
+            const folder = el.id.replace('contents-', '');
+            expandedSections[folder] = true;
+        });
+
         // --- Thumbnail loading ---
         function loadThumbnails() {
-            document.querySelectorAll('.card-thumb').forEach(cardThumb => {
-                const card = cardThumb.closest('.file-card');
-                if (!card) return;
+            document.querySelectorAll('.file-card').forEach(card => {
                 const path = card.dataset.path;
                 if (!path) return;
+                const thumbEl = card.querySelector('.card-thumb');
 
                 fetch(`/thumb_for_path?path=${encodeURIComponent(path)}`)
                     .then(r => r.json())
                     .then(data => {
                         if (data.url) {
-                            cardThumb.innerHTML = `<img src="${data.url}" alt="thumbnail" loading="lazy">`;
+                            thumbEl.innerHTML = `<img src="${data.url}" alt="thumbnail" loading="lazy">`;
                         } else {
-                            cardThumb.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
+                            thumbEl.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
                         }
                     })
                     .catch(() => {
-                        cardThumb.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
+                        thumbEl.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
                     });
             });
         }
-
-        // Load thumbnails after page loads
         document.addEventListener('DOMContentLoaded', loadThumbnails);
 
         // --- Folder navigation ---
@@ -153,12 +213,7 @@
                 navBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 currentFolder = btn.dataset.folder;
-
-                if (isSearching) {
-                    // If we're in search mode, clear search and switch folder
-                    clearSearch();
-                }
-
+                if (isSearching) clearSearch();
                 filterByFolder(currentFolder);
             });
         });
@@ -166,11 +221,7 @@
         function filterByFolder(folder) {
             const sections = document.querySelectorAll('.folder-section');
             sections.forEach(section => {
-                if (folder === 'all' || section.dataset.folder === folder) {
-                    section.style.display = '';
-                } else {
-                    section.style.display = 'none';
-                }
+                section.style.display = (folder === 'all' || section.dataset.folder === folder) ? '' : 'none';
             });
         }
 
@@ -197,7 +248,7 @@
                 .then(r => r.json())
                 .then(data => {
                     searchResultsCount.textContent = `${data.length} result${data.length !== 1 ? 's' : ''}`;
-                    renderSearchResults(data, query);
+                    renderSearchResults(data);
                 })
                 .catch(err => {
                     console.error(err);
@@ -205,80 +256,97 @@
                 });
         }
 
-        function renderSearchResults(results, query) {
+        function renderSearchResults(results) {
             if (results.length === 0) {
                 searchResults.innerHTML = `
                     <div class="no-results">
                         <i class="fas fa-search"></i>
                         <h3>No results found</h3>
-                        <p>No documents matching "${query}" were found.</p>
+                        <p>No documents matching your query were found.</p>
                     </div>`;
                 return;
             }
 
-            // Group by folder
+            // Group by top_folder, then by subfolder
             const grouped = {};
             results.forEach(file => {
-                if (!grouped[file.folder]) grouped[file.folder] = [];
-                grouped[file.folder].push(file);
+                if (!grouped[file.folder]) grouped[file.folder] = {};
+                if (!grouped[file.folder][file.subfolder]) grouped[file.folder][file.subfolder] = [];
+                grouped[file.folder][file.subfolder].push(file);
             });
 
             let html = '';
             for (const folder in grouped) {
-                const folderColor = getFolderColor(folder);
+                const color = getFolderColor(folder);
+                const folderTitle = folder.replace(/-/g, ' ').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                const totalInFolder = Object.values(grouped[folder]).reduce((s, a) => s + a.length, 0);
+
                 html += `
                     <div class="folder-section" data-folder="${folder}">
-                        <div class="folder-header" style="border-left-color:${folderColor}">
+                        <div class="folder-header-main" style="border-left-color:${color}">
                             <h2>
-                                <span class="folder-dot" style="background:${folderColor}"></span>
-                                ${folder.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                                <span class="file-count">(${grouped[folder].length})</span>
+                                <span class="folder-dot" style="background:${color}"></span>
+                                ${folderTitle}
+                                <span class="file-count">(${totalInFolder} files)</span>
                             </h2>
-                        </div>
-                        <div class="file-grid-inner">`;
-
-                grouped[folder].forEach(file => {
-                    const matchLabel = file.match_type === 'content'
-                        ? '<span class="match-badge content-match"><i class="fas fa-file-alt"></i> Content match</span>'
-                        : '<span class="match-badge name-match"><i class="fas fa-font"></i> Name match</span>';
-
-                    html += `
-                        <div class="file-card" data-path="${file.path}" data-name="${file.name}" data-folder="${folder}">
-                            <div class="card-thumb search-thumb" data-path="${file.path}">
-                                <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
-                            </div>
-                            <div class="card-body">
-                                <div class="card-name" title="${file.name}">${file.name}</div>
-                                <div class="card-meta">
-                                    <span class="badge ext-${file.ext.toLowerCase()}">${file.ext}</span>
-                                    <span class="file-size">${(file.size / 1024).toFixed(1)} KB</span>
-                                    ${matchLabel}
-                                </div>
-                            </div>
-                            <div class="card-actions">
-                                <button class="btn-open" data-path="${file.path}" title="Open file">
-                                    <i class="fas fa-external-link-alt"></i> Open
-                                </button>
-                            </div>
                         </div>`;
-                });
 
-                html += `</div></div>`;
+                for (const subfolder in grouped[folder]) {
+                    const files = grouped[folder][subfolder];
+
+                    if (subfolder) {
+                        const subTitle = subfolder.replace(/-/g, ' ').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                        html += `
+                            <div class="subfolder-header" style="--folder-color:${color}">
+                                <i class="fas fa-angle-right subfolder-arrow"></i>
+                                <span class="subfolder-label">${subTitle}</span>
+                                <span class="subfolder-count">${files.length}</span>
+                            </div>`;
+                    }
+
+                    html += `<div class="file-grid-inner">`;
+                    files.forEach(file => {
+                        const matchLabel = file.match_type === 'content'
+                            ? '<span class="match-badge content-match"><i class="fas fa-file-alt"></i> Content</span>'
+                            : '<span class="match-badge name-match"><i class="fas fa-font"></i> Name</span>';
+
+                        html += `
+                            <div class="file-card" data-path="${file.path}" data-name="${file.name}" data-folder="${folder}">
+                                <div class="card-thumb search-thumb" data-path="${file.path}">
+                                    <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="card-name" title="${file.name}">${file.name}</div>
+                                    <div class="card-meta">
+                                        <span class="badge ext-${file.ext.toLowerCase()}">${file.ext}</span>
+                                        <span class="file-size">${(file.size / 1024).toFixed(1)} KB</span>
+                                        ${matchLabel}
+                                    </div>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="btn-open" data-path="${file.path}" title="Open file">
+                                        <i class="fas fa-external-link-alt"></i> Open
+                                    </button>
+                                </div>
+                            </div>`;
+                    });
+                    html += `</div>`;
+                }
+
+                html += `</div>`;
             }
 
             searchResults.innerHTML = html;
 
-            // Load thumbnails for search results
+            // Load thumbnails
             searchResults.querySelectorAll('.search-thumb').forEach(thumb => {
                 const path = thumb.dataset.path;
                 fetch(`/thumb_for_path?path=${encodeURIComponent(path)}`)
                     .then(r => r.json())
                     .then(data => {
-                        if (data.url) {
-                            thumb.innerHTML = `<img src="${data.url}" alt="thumbnail" loading="lazy">`;
-                        } else {
-                            thumb.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
-                        }
+                        thumb.innerHTML = data.url
+                            ? `<img src="${data.url}" alt="thumbnail" loading="lazy">`
+                            : `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
                     })
                     .catch(() => {
                         thumb.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
@@ -297,16 +365,8 @@
         }
 
         function getFolderColor(folder) {
-            const colors = {
-                chemistry: '#e74c3c',
-                'python-programming': '#3498db',
-                'electrical-engineerring': '#f39c12',
-                'health-foundation': '#2ecc71',
-                math: '#9b59b6',
-                'indian-constitution': '#e67e22',
-                english: '#1abc9c',
-            };
-            return colors[folder] || '#95a5a6';
+            const btn = document.querySelector(`.nav-btn[data-folder="${folder}"]`);
+            return (btn && btn.dataset.color) ? btn.dataset.color : '#95a5a6';
         }
 
         // --- Open file ---
@@ -314,7 +374,6 @@
             const btn = e.target.closest('.btn-open');
             if (!btn) return;
             const path = btn.dataset.path;
-            const name = btn.closest('.file-card')?.dataset.name || 'File';
 
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening...';
             btn.disabled = true;

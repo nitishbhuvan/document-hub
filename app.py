@@ -4,7 +4,6 @@ import zipfile
 from flask import Flask, render_template, request, send_from_directory, jsonify, url_for
 from pptx import Presentation
 from docx import Document
-from pptx.util import Inches, Emu
 from PIL import Image, ImageDraw, ImageFont
 import fitz  # PyMuPDF
 from pathlib import Path
@@ -12,39 +11,106 @@ from pathlib import Path
 app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FOLDERS = [
-    "chemistry", "python-programming", "electrical-engineerring",
-    "health-foundation", "math", "indian-constitution", "english"
-]
+STUDY_DIR = os.path.join(BASE_DIR, "study")
 THUMBNAIL_DIR = os.path.join(BASE_DIR, "uploads", "thumbnails")
-STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 os.makedirs(THUMBNAIL_DIR, exist_ok=True)
+os.makedirs(STUDY_DIR, exist_ok=True)
 
-# Color scheme for each folder
-FOLDER_COLORS = {
-    "chemistry": "#e74c3c",
-    "python-programming": "#3498db",
-    "electrical-engineerring": "#f39c12",
-    "health-foundation": "#2ecc71",
-    "math": "#9b59b6",
-    "indian-constitution": "#e67e22",
-    "english": "#1abc9c",
-}
+SUPPORTED_EXTENSIONS = {'.pdf', '.pptx', '.docx', '.txt', '.xlsx', '.ppt', '.doc'}
 
-# File type colors
+FOLDER_COLORS = [
+    "#e74c3c", "#3498db", "#f39c12", "#2ecc71",
+    "#9b59b6", "#e67e22", "#1abc9c", "#e91e63",
+    "#00bcd4", "#ff5722", "#607d8b", "#795548",
+]
+
 EXT_COLORS = {
-    "PDF": "#e74c3c",
-    "PPTX": "#d35400",
-    "DOCX": "#2980b9",
-    "XLSX": "#27ae60",
-    "TXT": "#7f8c8d",
+    "PDF": "#e74c3c", "PPTX": "#d35400", "DOCX": "#2980b9",
+    "XLSX": "#27ae60", "TXT": "#7f8c8d", "PPT": "#d35400", "DOC": "#2980b9",
 }
 DEFAULT_EXT_COLOR = "#34495e"
 
 
+def get_top_level_folders():
+    """Return sorted list of top-level folder names inside study/."""
+    if not os.path.exists(STUDY_DIR):
+        return []
+    folders = []
+    for name in sorted(os.listdir(STUDY_DIR)):
+        if os.path.isdir(os.path.join(STUDY_DIR, name)) and not name.startswith('.'):
+            folders.append(name)
+    return folders
+
+
+def get_folder_color(folder_name):
+    """Assign a consistent color to each top-level folder."""
+    folders = get_top_level_folders()
+    try:
+        idx = folders.index(folder_name)
+        return FOLDER_COLORS[idx % len(FOLDER_COLORS)]
+    except ValueError:
+        return FOLDER_COLORS[0]
+
+
+def walk_study_dir():
+    """
+    Recursively walk study/ and return a tree structure.
+
+    Returns:
+        dict: { top_folder: { subfolder_rel_path: [file_info, ...], ... }, ... }
+              subfolder_rel_path is '' for files directly in the top folder,
+              or 'IA1', 'IA2', 'unit-1/notes' for nested subfolders.
+    """
+    tree = {}
+    if not os.path.exists(STUDY_DIR):
+        return tree
+
+    for top_folder in sorted(os.listdir(STUDY_DIR)):
+        top_path = os.path.join(STUDY_DIR, top_folder)
+        if not os.path.isdir(top_path) or top_folder.startswith('.'):
+            continue
+
+        tree[top_folder] = {}
+
+        for dirpath, dirnames, filenames in os.walk(top_path):
+            # Skip hidden dirs
+            dirnames[:] = [d for d in dirnames if not d.startswith('.')]
+
+            # Get relative path from top_folder
+            rel = os.path.relpath(dirpath, top_path)
+            if rel == '.':
+                rel_key = ''
+            else:
+                rel_key = rel.replace(os.sep, '/')
+
+            if rel_key not in tree[top_folder]:
+                tree[top_folder][rel_key] = []
+
+            for filename in sorted(filenames):
+                if filename.startswith('.'):
+                    continue
+                full_path = os.path.join(dirpath, filename)
+                ext = Path(filename).suffix.lower()
+                if ext not in SUPPORTED_EXTENSIONS:
+                    continue
+                tree[top_folder][rel_key].append({
+                    "name": filename,
+                    "folder": top_folder,
+                    "subfolder": rel_key,       # '' if directly in top folder
+                    "path": full_path,
+                    "ext": ext[1:].upper(),
+                    "size": os.path.getsize(full_path),
+                })
+
+            # Remove empty subfolder keys (folders with no supported files)
+            if not tree[top_folder][rel_key]:
+                del tree[top_folder][rel_key]
+
+    return tree
+
+
 def generate_placeholder_thumb(file_path):
-    """Generate a placeholder thumbnail with file extension text."""
     p = Path(file_path)
     ext = p.suffix[1:].upper()
     thumb_name = f"placeholder_{p.stem}_{ext}.png"
@@ -57,7 +123,6 @@ def generate_placeholder_thumb(file_path):
     img = Image.new("RGB", (200, 260), color)
     draw = ImageDraw.Draw(img)
 
-    # Draw extension text
     try:
         font_big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
         font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 14)
@@ -65,13 +130,11 @@ def generate_placeholder_thumb(file_path):
         font_big = ImageFont.load_default()
         font_small = font_big
 
-    # Center the extension text
     bbox = draw.textbbox((0, 0), ext, font=font_big)
     tw = bbox[2] - bbox[0]
     th = bbox[3] - bbox[1]
     draw.text(((200 - tw) / 2, (260 - th) / 2 - 30), ext, fill="white", font=font_big)
 
-    # Draw filename (truncated)
     name = p.stem[:20] + "..." if len(p.stem) > 20 else p.stem
     bbox2 = draw.textbbox((0, 0), name, font=font_small)
     tw2 = bbox2[2] - bbox2[0]
@@ -82,13 +145,11 @@ def generate_placeholder_thumb(file_path):
 
 
 def get_thumbnail(file_path):
-    """Try to extract a real thumbnail; fall back to a generated placeholder."""
     p = Path(file_path)
     ext = p.suffix.lower()
     real_thumb_name = f"{p.stem}_{ext[1:]}_real.png"
     real_thumb_path = os.path.join(THUMBNAIL_DIR, real_thumb_name)
 
-    # If we already generated a placeholder, return it immediately (fast)
     placeholder_name = f"placeholder_{p.stem}_{ext[1:].upper()}.png"
     placeholder_path = os.path.join(THUMBNAIL_DIR, placeholder_name)
 
@@ -104,28 +165,24 @@ def get_thumbnail(file_path):
             return real_thumb_name
 
         elif ext in [".pptx", ".docx"]:
-            # Try to extract embedded thumbnail from zip
             if os.path.exists(real_thumb_path):
                 return real_thumb_name
             with zipfile.ZipFile(file_path, 'r') as z:
-                for thumb_zip_path in ['docProps/thumbnail.jpeg', 'docProps/thumbnail.jpg', 'docProps/thumbnail.png']:
-                    if thumb_zip_path in z.namelist():
-                        with z.open(thumb_zip_path) as thumb_file:
+                for zp in ['docProps/thumbnail.jpeg', 'docProps/thumbnail.jpg', 'docProps/thumbnail.png']:
+                    if zp in z.namelist():
+                        with z.open(zp) as tf:
                             with open(real_thumb_path, 'wb') as f:
-                                f.write(thumb_file.read())
+                                f.write(tf.read())
                         return real_thumb_name
-
     except Exception as e:
         print(f"Error generating thumbnail for {file_path}: {e}")
 
-    # Fallback: generate a placeholder
     if os.path.exists(placeholder_path):
         return placeholder_name
     return generate_placeholder_thumb(file_path)
 
 
 def extract_text(file_path):
-    """Extract searchable text from pptx, docx, pdf, and txt files."""
     ext = Path(file_path).suffix.lower()
     text = ""
     try:
@@ -160,38 +217,16 @@ def extract_text(file_path):
     return text.lower()
 
 
-def build_file_index():
-    """Scan all folders and build the file index."""
-    all_files = {}
-    for folder in FOLDERS:
-        folder_path = os.path.join(BASE_DIR, folder)
-        if not os.path.exists(folder_path):
-            all_files[folder] = []
-            continue
-
-        files = []
-        for filename in sorted(os.listdir(folder_path)):
-            if filename.startswith('.'):
-                continue
-            full_path = os.path.join(folder_path, filename)
-            if os.path.isfile(full_path):
-                files.append({
-                    "name": filename,
-                    "folder": folder,
-                    "path": full_path,
-                    "ext": Path(filename).suffix[1:].upper(),
-                    "size": os.path.getsize(full_path),
-                })
-        all_files[folder] = files
-    return all_files
-
-
 @app.route('/')
 def index():
-    file_index = build_file_index()
-    folder_colors = FOLDER_COLORS
-    return render_template('index.html', folders=FOLDERS, file_index=file_index,
-                           folder_colors=folder_colors)
+    tree = walk_study_dir()
+    top_folders = sorted(tree.keys())
+    folder_colors = {f: get_folder_color(f) for f in top_folders}
+    folder_totals = {}
+    for tf, subs in tree.items():
+        folder_totals[tf] = sum(len(files) for files in subs.values())
+    return render_template('index.html', tree=tree, top_folders=top_folders,
+                           folder_colors=folder_colors, folder_totals=folder_totals)
 
 
 @app.route('/search')
@@ -201,41 +236,33 @@ def search():
         return jsonify([])
 
     results = []
-    for folder in FOLDERS:
-        folder_path = os.path.join(BASE_DIR, folder)
-        if not os.path.exists(folder_path):
-            continue
+    tree = walk_study_dir()
 
-        for filename in sorted(os.listdir(folder_path)):
-            if filename.startswith('.'):
-                continue
-            full_path = os.path.join(folder_path, filename)
-            if not os.path.isfile(full_path):
-                continue
+    for top_folder, subfolders in tree.items():
+        for subfolder, files in subfolders.items():
+            for file in files:
+                match = False
+                match_type = ""
 
-            match = False
-            match_type = ""
-
-            # Match by filename
-            if query in filename.lower():
-                match = True
-                match_type = "filename"
-            else:
-                # Match by content
-                content = extract_text(full_path)
-                if query in content:
+                if query in file["name"].lower():
                     match = True
-                    match_type = "content"
+                    match_type = "filename"
+                else:
+                    content = extract_text(file["path"])
+                    if query in content:
+                        match = True
+                        match_type = "content"
 
-            if match:
-                results.append({
-                    "name": filename,
-                    "folder": folder,
-                    "path": full_path,
-                    "ext": Path(filename).suffix[1:].upper(),
-                    "size": os.path.getsize(full_path),
-                    "match_type": match_type,
-                })
+                if match:
+                    results.append({
+                        "name": file["name"],
+                        "folder": top_folder,
+                        "subfolder": subfolder,
+                        "path": file["path"],
+                        "ext": file["ext"],
+                        "size": file["size"],
+                        "match_type": match_type,
+                    })
 
     return jsonify(results)
 
@@ -270,5 +297,8 @@ def thumb_for_path():
 
 
 if __name__ == '__main__':
-    print("Starting Document Hub on http://127.0.0.1:5000")
-    app.run(debug=True, host='127.0.0.1', port=5000)
+    tree = walk_study_dir()
+    total_files = sum(len(f) for sf in tree.values() for f in sf.values())
+    print(f"Document Hub - Found {len(tree)} folders, {total_files} files")
+    print("Starting server on http://127.0.0.1:5000")
+    app.run(host='0.0.0.0', port=5000, debug=True)
