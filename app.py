@@ -1,12 +1,14 @@
 import os
 import subprocess
 import zipfile
-from flask import Flask, render_template, request, send_from_directory, jsonify, url_for
+from flask import (Flask, render_template, request, send_from_directory,
+                   jsonify, url_for, send_file, Response)
 from pptx import Presentation
 from docx import Document
 from PIL import Image, ImageDraw, ImageFont
 import fitz  # PyMuPDF
 from pathlib import Path
+from converter import convert_to_pdf, get_conversion_status, is_converted
 
 app = Flask(__name__)
 
@@ -294,6 +296,59 @@ def thumb_for_path():
         if thumb_name:
             return jsonify({"url": url_for('serve_thumbnail', filename=thumb_name)})
     return jsonify({"url": None})
+
+
+# ===== Conversion & Viewing Routes =====
+
+@app.route('/api/convert', methods=['POST'])
+def api_convert():
+    """Convert a file to PDF. Returns status immediately, conversion runs async."""
+    data = request.get_json(force=True)
+    path = data.get('path', '')
+    if not path or not os.path.exists(path):
+        return jsonify({"status": "error", "message": "File not found"}), 404
+
+    result = convert_to_pdf(path)
+    return jsonify(result)
+
+
+@app.route('/api/convert_status')
+def api_convert_status():
+    """Check conversion status without triggering conversion."""
+    path = request.args.get('path', '')
+    if not path or not os.path.exists(path):
+        return jsonify({"status": "error", "message": "File not found"}), 404
+
+    result = get_conversion_status(path)
+    return jsonify(result)
+
+
+@app.route('/view')
+def view_file():
+    """Serve a converted PDF for in-browser viewing."""
+    path = request.args.get('path', '')
+    if not path or not os.path.exists(path):
+        return "File not found", 404
+
+    # If it's not a PDF, check for converted version
+    p = Path(path)
+    if p.suffix.lower() != '.pdf':
+        cached = get_converted_path(path)
+        if cached and os.path.exists(cached):
+            path = cached
+        else:
+            return jsonify({"status": "not_ready",
+                           "message": "File not yet converted. Call /api/convert first."}), 202
+
+    # Security: ensure the file is within our study or converted directory
+    real_path = os.path.realpath(path)
+    allowed_dirs = [os.path.realpath(STUDY_DIR), os.path.realpath(os.path.join(BASE_DIR, 'uploads', 'converted'))]
+    if not any(real_path.startswith(d) for d in allowed_dirs):
+        return "Access denied", 403
+
+    directory = os.path.dirname(path)
+    filename = os.path.basename(path)
+    return send_file(path, mimetype='application/pdf', as_attachment=False)
 
 
 if __name__ == '__main__':

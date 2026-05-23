@@ -8,395 +8,691 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body>
-    <header>
-        <div class="container">
-            <div class="header-left">
-                <i class="fas fa-book-open logo-icon"></i>
-                <h1>Document Hub</h1>
-            </div>
-            <div class="search-container">
-                <i class="fas fa-search search-icon"></i>
-                <input type="text" id="search-input" placeholder="Search by filename or content..." autocomplete="off">
-                <button id="search-btn"><i class="fas fa-arrow-right"></i></button>
-                <button id="clear-search" style="display:none;"><i class="fas fa-times"></i></button>
-            </div>
-            <div class="header-stats">
-                <span id="total-files">0 files</span>
+
+<!-- ===== Header ===== -->
+<header>
+    <div class="container">
+        <div class="header-left">
+            <i class="fas fa-book-open logo-icon"></i>
+            <h1>Document Hub</h1>
+        </div>
+        <div class="search-container">
+            <i class="fas fa-search search-icon"></i>
+            <input type="text" id="search-input" placeholder="Search files..." autocomplete="off">
+            <button id="search-btn"><i class="fas fa-arrow-right"></i></button>
+            <button id="clear-search" style="display:none;"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="header-right">
+            <span id="total-files" class="header-stats">0 files</span>
+            <!-- Open mode toggle -->
+            <div class="open-mode-toggle" id="open-mode-toggle" title="Toggle how files open">
+                <span class="mode-label active" data-mode="browser">
+                    <i class="fas fa-globe"></i><span class="mode-text">Browser</span>
+                </span>
+                <span class="mode-label" data-mode="device">
+                    <i class="fas fa-desktop"></i><span class="mode-text">Device</span>
+                </span>
             </div>
         </div>
-    </header>
+    </div>
+</header>
 
-    <nav class="folder-nav" id="folder-nav">
-        <div class="container">
-            <button class="nav-btn active" data-folder="all"><i class="fas fa-th-large"></i> All</button>
-            {% for folder in top_folders %}
-            <button class="nav-btn" data-folder="{{ folder }}" data-color="{{ folder_colors[folder] }}">
-                <span class="folder-dot" style="background:{{ folder_colors[folder] }}"></span>
-                {{ folder.replace('-', ' ').replace('_', ' ').title() }}
-            </button>
-            {% endfor %}
-        </div>
-    </nav>
+<!-- ===== Folder Nav ===== -->
+<nav class="folder-nav" id="folder-nav">
+    <div class="container">
+        <button class="nav-btn active" data-folder="all"><i class="fas fa-th-large"></i> All</button>
+        {% for folder in top_folders %}
+        <button class="nav-btn" data-folder="{{ folder }}" data-color="{{ folder_colors[folder] }}">
+            <span class="folder-dot" style="background:{{ folder_colors[folder] }}"></span>
+            {{ folder.replace('-', ' ').replace('_', ' ').title() }}
+        </button>
+        {% endfor %}
+    </div>
+</nav>
 
-    <main class="container">
-        <!-- Search info bar -->
-        <div id="search-info" class="search-info" style="display:none;">
-            <span id="search-results-count"></span>
-            <span id="search-query-display"></span>
-        </div>
+<!-- ===== Main Content: Split Pane ===== -->
+<main class="split-layout" id="main-layout">
 
-        <!-- Main file grid -->
-        <div id="file-grid">
-            {% for top_folder in top_folders %}
-            {% set color = folder_colors[top_folder] %}
-            {% set subfolders = tree[top_folder] %}
-            <div class="folder-section" data-folder="{{ top_folder }}" id="section-{{ top_folder }}">
-                <!-- Top-level folder header (collapsible) -->
-                <div class="folder-header-main" style="border-left-color:{{ color }}"
-                     onclick="toggleSection('{{ top_folder }}')">
-                    <h2>
-                        <span class="folder-dot" style="background:{{ color }}"></span>
-                        {{ top_folder.replace('-', ' ').replace('_', ' ').title() }}
-                        <span class="file-count">({{ folder_totals[top_folder] }} files)</span>
-                        <i class="fas fa-chevron-down toggle-icon" id="toggle-{{ top_folder }}"></i>
-                    </h2>
-                </div>
+    <!-- Left: File List Panel -->
+    <aside class="file-panel" id="file-panel">
+        <div class="panel-inner">
+            <!-- Search info bar -->
+            <div id="search-info" class="search-info" style="display:none;">
+                <span id="search-results-count"></span>
+                <span id="search-query-display"></span>
+            </div>
 
-                <div class="folder-contents" id="contents-{{ top_folder }}">
-                    {% for subfolder in subfolders | sort %}
-                    {% set files = subfolders[subfolder] %}
-
-                    <!-- Subfolder header -->
-                    {% if subfolder == '' %}
-                        <!-- Files directly in top folder — no subfolder header needed -->
-                    {% else %}
-                    <div class="subfolder-header" style="--folder-color:{{ color }}">
-                        <i class="fas fa-angle-right subfolder-arrow"></i>
-                        <span class="subfolder-label">{{ subfolder.replace('-', ' ').replace('_', ' ').title() }}</span>
-                        <span class="subfolder-count">{{ files | length }}</span>
+            <!-- File grid -->
+            <div id="file-grid">
+                {% for top_folder in top_folders %}
+                {% set color = folder_colors[top_folder] %}
+                {% set subfolders = tree[top_folder] %}
+                <div class="folder-section" data-folder="{{ top_folder }}" id="section-{{ top_folder }}">
+                    <div class="folder-header-main" style="border-left-color:{{ color }}"
+                         onclick="toggleSection('{{ top_folder }}')">
+                        <h2>
+                            <span class="folder-dot" style="background:{{ color }}"></span>
+                            {{ top_folder.replace('-', ' ').replace('_', ' ').title() }}
+                            <span class="file-count">({{ folder_totals[top_folder] }})</span>
+                            <i class="fas fa-chevron-down toggle-icon" id="toggle-{{ top_folder }}"></i>
+                        </h2>
                     </div>
-                    {% endif %}
-
-                    <div class="file-grid-inner">
-                        {% for file in files %}
-                        <div class="file-card" data-path="{{ file.path }}" data-name="{{ file.name }}"
-                             data-folder="{{ top_folder }}" data-subfolder="{{ file.subfolder }}">
-                            <div class="card-thumb">
-                                <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
-                            </div>
-                            <div class="card-body">
-                                <div class="card-name" title="{{ file.name }}">{{ file.name }}</div>
-                                <div class="card-meta">
-                                    <span class="badge ext-{{ file.ext | lower }}">{{ file.ext }}</span>
-                                    <span class="file-size">{{ "%.1f" | format(file.size / 1024) }} KB</span>
-                                </div>
-                            </div>
-                            <div class="card-actions">
-                                <button class="btn-open" data-path="{{ file.path }}" title="Open file">
-                                    <i class="fas fa-external-link-alt"></i> Open
-                                </button>
-                            </div>
+                    <div class="folder-contents" id="contents-{{ top_folder }}">
+                        {% for subfolder in subfolders | sort %}
+                        {% set files = subfolders[subfolder] %}
+                        {% if subfolder %}
+                        <div class="subfolder-header" style="--folder-color:{{ color }}">
+                            <i class="fas fa-angle-right subfolder-arrow"></i>
+                            <span class="subfolder-label">{{ subfolder.replace('-', ' ').replace('_', ' ').title() }}</span>
+                            <span class="subfolder-count">{{ files | length }}</span>
                         </div>
-                        {% endfor %}
-                    </div>
-                    {% endfor %}
-
-                    {% if not subfolders %}
-                    <div class="empty-folder">
-                        <i class="fas fa-folder-open"></i>
-                        <p>No documents yet. Add files to <strong>study/{{ top_folder }}</strong>.</p>
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-            {% endfor %}
-
-            {% if not top_folders %}
-            <div class="no-results" style="display:flex;">
-                <div style="text-align:center; padding:60px 20px;">
-                    <i class="fas fa-folder-open" style="font-size:3em; color:#bdc3c7; margin-bottom:16px;"></i>
-                    <h3 style="color:#7f8c8d;">No folders found</h3>
-                    <p style="color:#95a5a6;">Create folders inside the <strong>study/</strong> directory and add your documents.</p>
-                    <code style="display:inline-block; margin-top:12px; padding:8px 16px; background:#f8f9fa; border-radius:6px; font-size:0.9em;">
-                        mkdir study/my-subject
-                    </code>
-                </div>
-            </div>
-            {% endif %}
-        </div>
-
-        <!-- Search results container -->
-        <div id="search-results" style="display:none;"></div>
-    </main>
-
-    <footer>
-        <div class="container">
-            <p>Document Hub &mdash; Local file browser for your documents</p>
-        </div>
-    </footer>
-
-    <script>
-        // --- State ---
-        let currentFolder = 'all';
-        let isSearching = false;
-        let expandedSections = {};  // { folderName: true/false }
-
-        // --- DOM refs ---
-        const searchInput = document.getElementById('search-input');
-        const searchBtn = document.getElementById('search-btn');
-        const clearSearchBtn = document.getElementById('clear-search');
-        const fileGrid = document.getElementById('file-grid');
-        const searchResults = document.getElementById('search-results');
-        const searchInfo = document.getElementById('search-info');
-        const searchResultsCount = document.getElementById('search-results-count');
-        const searchQueryDisplay = document.getElementById('search-query-display');
-        const headerStats = document.getElementById('total-files');
-        const navBtns = document.querySelectorAll('.nav-btn');
-
-        // --- Count total files ---
-        (function countFiles() {
-            const cards = document.querySelectorAll('.file-card');
-            headerStats.textContent = cards.length + ' files';
-        })();
-
-        // --- Section toggle ---
-        function toggleSection(folder) {
-            const contents = document.getElementById('contents-' + folder);
-            const icon = document.getElementById('toggle-' + folder);
-            if (!contents) return;
-
-            if (expandedSections[folder]) {
-                contents.classList.add('collapsed');
-                icon.classList.remove('fa-chevron-down');
-                icon.classList.add('fa-chevron-right');
-                expandedSections[folder] = false;
-            } else {
-                contents.classList.remove('collapsed');
-                icon.classList.remove('fa-chevron-right');
-                icon.classList.add('fa-chevron-down');
-                expandedSections[folder] = true;
-            }
-        }
-
-        // Initialize all sections as expanded
-        document.querySelectorAll('.folder-contents').forEach(el => {
-            const folder = el.id.replace('contents-', '');
-            expandedSections[folder] = true;
-        });
-
-        // --- Thumbnail loading ---
-        function loadThumbnails() {
-            document.querySelectorAll('.file-card').forEach(card => {
-                const path = card.dataset.path;
-                if (!path) return;
-                const thumbEl = card.querySelector('.card-thumb');
-
-                fetch(`/thumb_for_path?path=${encodeURIComponent(path)}`)
-                    .then(r => r.json())
-                    .then(data => {
-                        if (data.url) {
-                            thumbEl.innerHTML = `<img src="${data.url}" alt="thumbnail" loading="lazy">`;
-                        } else {
-                            thumbEl.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
-                        }
-                    })
-                    .catch(() => {
-                        thumbEl.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
-                    });
-            });
-        }
-        document.addEventListener('DOMContentLoaded', loadThumbnails);
-
-        // --- Folder navigation ---
-        navBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                navBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                currentFolder = btn.dataset.folder;
-                if (isSearching) clearSearch();
-                filterByFolder(currentFolder);
-            });
-        });
-
-        function filterByFolder(folder) {
-            const sections = document.querySelectorAll('.folder-section');
-            sections.forEach(section => {
-                section.style.display = (folder === 'all' || section.dataset.folder === folder) ? '' : 'none';
-            });
-        }
-
-        // --- Search ---
-        searchBtn.addEventListener('click', doSearch);
-        searchInput.addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(); });
-        searchInput.addEventListener('input', () => {
-            clearSearchBtn.style.display = searchInput.value ? 'flex' : 'none';
-        });
-        clearSearchBtn.addEventListener('click', clearSearch);
-
-        function doSearch() {
-            const query = searchInput.value.trim();
-            if (!query) return;
-
-            isSearching = true;
-            searchInfo.style.display = 'flex';
-            searchQueryDisplay.textContent = `"${query}"`;
-            searchResults.style.display = '';
-            fileGrid.style.display = 'none';
-            searchResults.innerHTML = '<div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Searching...</div>';
-
-            fetch(`/search?q=${encodeURIComponent(query)}`)
-                .then(r => r.json())
-                .then(data => {
-                    searchResultsCount.textContent = `${data.length} result${data.length !== 1 ? 's' : ''}`;
-                    renderSearchResults(data);
-                })
-                .catch(err => {
-                    console.error(err);
-                    searchResults.innerHTML = '<p class="error-msg">Search failed. Please try again.</p>';
-                });
-        }
-
-        function renderSearchResults(results) {
-            if (results.length === 0) {
-                searchResults.innerHTML = `
-                    <div class="no-results">
-                        <i class="fas fa-search"></i>
-                        <h3>No results found</h3>
-                        <p>No documents matching your query were found.</p>
-                    </div>`;
-                return;
-            }
-
-            // Group by top_folder, then by subfolder
-            const grouped = {};
-            results.forEach(file => {
-                if (!grouped[file.folder]) grouped[file.folder] = {};
-                if (!grouped[file.folder][file.subfolder]) grouped[file.folder][file.subfolder] = [];
-                grouped[file.folder][file.subfolder].push(file);
-            });
-
-            let html = '';
-            for (const folder in grouped) {
-                const color = getFolderColor(folder);
-                const folderTitle = folder.replace(/-/g, ' ').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                const totalInFolder = Object.values(grouped[folder]).reduce((s, a) => s + a.length, 0);
-
-                html += `
-                    <div class="folder-section" data-folder="${folder}">
-                        <div class="folder-header-main" style="border-left-color:${color}">
-                            <h2>
-                                <span class="folder-dot" style="background:${color}"></span>
-                                ${folderTitle}
-                                <span class="file-count">(${totalInFolder} files)</span>
-                            </h2>
-                        </div>`;
-
-                for (const subfolder in grouped[folder]) {
-                    const files = grouped[folder][subfolder];
-
-                    if (subfolder) {
-                        const subTitle = subfolder.replace(/-/g, ' ').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                        html += `
-                            <div class="subfolder-header" style="--folder-color:${color}">
-                                <i class="fas fa-angle-right subfolder-arrow"></i>
-                                <span class="subfolder-label">${subTitle}</span>
-                                <span class="subfolder-count">${files.length}</span>
-                            </div>`;
-                    }
-
-                    html += `<div class="file-grid-inner">`;
-                    files.forEach(file => {
-                        const matchLabel = file.match_type === 'content'
-                            ? '<span class="match-badge content-match"><i class="fas fa-file-alt"></i> Content</span>'
-                            : '<span class="match-badge name-match"><i class="fas fa-font"></i> Name</span>';
-
-                        html += `
-                            <div class="file-card" data-path="${file.path}" data-name="${file.name}" data-folder="${folder}">
-                                <div class="card-thumb search-thumb" data-path="${file.path}">
+                        {% endif %}
+                        <div class="file-grid-inner">
+                            {% for file in files %}
+                            <div class="file-card" data-path="{{ file.path }}" data-name="{{ file.name }}"
+                                 data-folder="{{ top_folder }}" data-subfolder="{{ file.subfolder }}"
+                                 data-ext="{{ file.ext }}" onclick="handleFileClick(this)">
+                                <div class="card-thumb">
                                     <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
                                 </div>
                                 <div class="card-body">
-                                    <div class="card-name" title="${file.name}">${file.name}</div>
+                                    <div class="card-name" title="{{ file.name }}">{{ file.name }}</div>
                                     <div class="card-meta">
-                                        <span class="badge ext-${file.ext.toLowerCase()}">${file.ext}</span>
-                                        <span class="file-size">${(file.size / 1024).toFixed(1)} KB</span>
-                                        ${matchLabel}
+                                        <span class="badge ext-{{ file.ext | lower }}">{{ file.ext }}</span>
+                                        <span class="file-size">{{ "%.1f" | format(file.size / 1024) }} KB</span>
                                     </div>
                                 </div>
-                                <div class="card-actions">
-                                    <button class="btn-open" data-path="${file.path}" title="Open file">
-                                        <i class="fas fa-external-link-alt"></i> Open
-                                    </button>
-                                </div>
-                            </div>`;
-                    });
-                    html += `</div>`;
-                }
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                        {% if not subfolders %}
+                        <div class="empty-folder">
+                            <i class="fas fa-folder-open"></i>
+                            <p>No documents in <strong>{{ top_folder }}</strong>.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+                {% if not top_folders %}
+                <div class="empty-state">
+                    <i class="fas fa-folder-open"></i>
+                    <h3>No folders found</h3>
+                    <p>Create folders inside <strong>study/</strong> and add documents.</p>
+                </div>
+                {% endif %}
+            </div>
 
-                html += `</div>`;
+            <!-- Search results -->
+            <div id="search-results" style="display:none;"></div>
+        </div>
+    </aside>
+
+    <!-- Right: Viewer Panel -->
+    <section class="viewer-panel" id="viewer-panel">
+        <div class="viewer-placeholder" id="viewer-placeholder">
+            <i class="fas fa-file-alt"></i>
+            <p>Select a file to view it here</p>
+            <span class="placeholder-hint">Works on any device via browser</span>
+        </div>
+        <div class="viewer-content" id="viewer-content" style="display:none;">
+            <!-- Viewer toolbar -->
+            <div class="viewer-toolbar" id="viewer-toolbar">
+                <div class="viewer-file-info">
+                    <span class="viewer-file-name" id="viewer-file-name"></span>
+                    <span class="viewer-file-meta" id="viewer-file-meta"></span>
+                </div>
+                <div class="viewer-actions">
+                    <button class="viewer-btn" id="viewer-prev" title="Previous file (←)">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <span class="viewer-page-info" id="viewer-page-info" style="display:none;">
+                        <input type="number" id="viewer-page-input" min="1" value="1"> / <span id="viewer-page-total">1</span>
+                    </span>
+                    <button class="viewer-btn" id="viewer-next" title="Next file (→)">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                    <button class="viewer-btn" id="viewer-zoom-out" title="Zoom out">
+                        <i class="fas fa-search-minus"></i>
+                    </button>
+                    <button class="viewer-btn" id="viewer-zoom-in" title="Zoom in">
+                        <i class="fas fa-search-plus"></i>
+                    </button>
+                    <button class="viewer-btn" id="viewer-fullscreen" title="Fullscreen">
+                        <i class="fas fa-expand"></i>
+                    </button>
+                    <button class="viewer-btn" id="viewer-open-external" title="Open in device app">
+                        <i class="fas fa-external-link-alt"></i>
+                    </button>
+                    <button class="viewer-btn viewer-close" id="viewer-close" title="Close viewer">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- Conversion loading state -->
+            <div class="viewer-loading" id="viewer-loading" style="display:none;">
+                <div class="loading-spinner">
+                    <i class="fas fa-circle-notch fa-spin"></i>
+                    <span>Preparing document...</span>
+                </div>
+                <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>
+            </div>
+            <!-- PDF viewer iframe -->
+            <div class="viewer-frame" id="viewer-frame">
+                <iframe id="pdf-viewer" src="" title="Document viewer"></iframe>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!-- ===== Mobile Back Button (shown when viewer is active) ===== -->
+<button class="mobile-back-btn" id="mobile-back" onclick="closeViewer()">
+    <i class="fas fa-arrow-left"></i> Back to files
+</button>
+
+<!-- ===== Footer ===== -->
+<footer>
+    <div class="container">
+        <p>Document Hub &mdash; Learn from any device</p>
+    </div>
+</footer>
+
+<script>
+// ===== State =====
+let currentFolder = 'all';
+let isSearching = false;
+let expandedSections = {};
+let openMode = localStorage.getItem('openMode') || 'browser';  // 'browser' or 'device'
+let currentFile = null;
+let currentFileList = [];  // flat list of visible files for prev/next nav
+let zoomLevel = 100;
+
+// ===== DOM refs =====
+const searchInput = document.getElementById('search-input');
+const searchBtn = document.getElementById('search-btn');
+const clearSearchBtn = document.getElementById('clear-search');
+const fileGrid = document.getElementById('file-grid');
+const searchResults = document.getElementById('search-results');
+const searchInfo = document.getElementById('search-info');
+const searchResultsCount = document.getElementById('search-results-count');
+const searchQueryDisplay = document.getElementById('search-query-display');
+const headerStats = document.getElementById('total-files');
+const navBtns = document.querySelectorAll('.nav-btn');
+const openModeToggle = document.getElementById('open-mode-toggle');
+const viewerPanel = document.getElementById('viewer-panel');
+const viewerPlaceholder = document.getElementById('viewer-placeholder');
+const viewerContent = document.getElementById('viewer-content');
+const viewerLoading = document.getElementById('viewer-loading');
+const viewerFrame = document.getElementById('viewer-frame');
+const pdfViewer = document.getElementById('pdf-viewer');
+const viewerFileName = document.getElementById('viewer-file-name');
+const viewerFileMeta = document.getElementById('viewer-file-meta');
+const mobileBackBtn = document.getElementById('mobile-back');
+
+// ===== Init =====
+(function init() {
+    // Count files
+    const cards = document.querySelectorAll('.file-card');
+    headerStats.textContent = cards.length + ' files';
+
+    // Init section toggles
+    document.querySelectorAll('.folder-contents').forEach(el => {
+        const folder = el.id.replace('contents-', '');
+        expandedSections[folder] = true;
+    });
+
+    // Set open mode toggle state
+    updateOpenModeToggle();
+
+    // Load thumbnails
+    loadThumbnails();
+
+    // Build flat file list for prev/next navigation
+    rebuildFileList();
+})();
+
+// ===== Open Mode Toggle =====
+function updateOpenModeToggle() {
+    openModeToggle.querySelectorAll('.mode-label').forEach(label => {
+        label.classList.toggle('active', label.dataset.mode === openMode);
+    });
+}
+
+openModeToggle.querySelectorAll('.mode-label').forEach(label => {
+    label.addEventListener('click', () => {
+        openMode = label.dataset.mode;
+        localStorage.setItem('openMode', openMode);
+        updateOpenModeToggle();
+    });
+});
+
+// ===== Section Toggle =====
+function toggleSection(folder) {
+    const contents = document.getElementById('contents-' + folder);
+    const icon = document.getElementById('toggle-' + folder);
+    if (!contents) return;
+
+    if (expandedSections[folder]) {
+        contents.classList.add('collapsed');
+        icon.classList.remove('fa-chevron-down');
+        icon.classList.add('fa-chevron-right');
+        expandedSections[folder] = false;
+    } else {
+        contents.classList.remove('collapsed');
+        icon.classList.remove('fa-chevron-right');
+        icon.classList.add('fa-chevron-down');
+        expandedSections[folder] = true;
+    }
+}
+
+// ===== Thumbnail Loading =====
+function loadThumbnails() {
+    document.querySelectorAll('.file-card').forEach(card => {
+        const path = card.dataset.path;
+        if (!path) return;
+        const thumbEl = card.querySelector('.card-thumb');
+
+        fetch(`/thumb_for_path?path=${encodeURIComponent(path)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.url) {
+                    thumbEl.innerHTML = `<img src="${data.url}" alt="thumbnail" loading="lazy">`;
+                } else {
+                    thumbEl.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
+                }
+            })
+            .catch(() => {
+                thumbEl.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
+            });
+    });
+}
+
+// ===== Folder Navigation =====
+navBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        navBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFolder = btn.dataset.folder;
+        if (isSearching) clearSearch();
+        filterByFolder(currentFolder);
+        rebuildFileList();
+    });
+});
+
+function filterByFolder(folder) {
+    document.querySelectorAll('.folder-section').forEach(section => {
+        section.style.display = (folder === 'all' || section.dataset.folder === folder) ? '' : 'none';
+    });
+}
+
+// ===== File List for Navigation =====
+function rebuildFileList() {
+    currentFileList = [];
+    document.querySelectorAll('.file-card').forEach(card => {
+        if (card.closest('#search-results') && isSearching) {
+            currentFileList.push(card);
+        } else if (!isSearching && card.closest('#file-grid')) {
+            const section = card.closest('.folder-section');
+            if (section && section.style.display !== 'none') {
+                currentFileList.push(card);
+            }
+        }
+    });
+}
+
+// ===== File Click Handler =====
+function handleFileClick(card) {
+    const path = card.dataset.path;
+    const name = card.dataset.name;
+
+    // Highlight selected card
+    document.querySelectorAll('.file-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+
+    if (openMode === 'device') {
+        // Open in local app
+        fetch(`/open?path=${encodeURIComponent(path)}`);
+    } else {
+        // Open in browser viewer
+        openInViewer(path, name, card.dataset.ext);
+    }
+}
+
+// ===== Viewer Logic =====
+function openInViewer(path, name, ext) {
+    currentFile = { path, name, ext };
+
+    // Show viewer panel
+    viewerPlaceholder.style.display = 'none';
+    viewerContent.style.display = 'flex';
+    viewerFileName.textContent = name;
+    viewerFileMeta.textContent = ext;
+
+    // On mobile, show back button and hide file panel
+    if (window.innerWidth < 768) {
+        document.getElementById('file-panel').classList.add('hidden-mobile');
+        mobileBackBtn.classList.add('visible');
+    }
+
+    // Check if it's already a PDF
+    if (ext.toLowerCase() === 'pdf') {
+        showPdf(path);
+        return;
+    }
+
+    // Check conversion status
+    viewerLoading.style.display = 'flex';
+    viewerFrame.style.display = 'none';
+
+    fetch(`/api/convert_status?path=${encodeURIComponent(path)}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.status === 'ready' && data.path) {
+                showPdf(data.path);
+            } else if (data.status === 'converting') {
+                pollConversion(path);
+            } else {
+                // Start conversion
+                startConversion(path);
+            }
+        })
+        .catch(() => {
+            viewerLoading.style.display = 'none';
+            showViewerError('Could not check conversion status');
+        });
+}
+
+function startConversion(path) {
+    simulateLoadingBar();
+
+    fetch('/api/convert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'ready' && data.path) {
+            hideLoadingBar();
+            showPdf(data.path);
+        } else if (data.status === 'converting') {
+            pollConversion(path);
+        } else {
+            hideLoadingBar();
+            showViewerError(data.message || 'Conversion failed');
+        }
+    })
+    .catch(() => {
+        hideLoadingBar();
+        showViewerError('Conversion request failed');
+    });
+}
+
+function pollConversion(path) {
+    simulateLoadingBar();
+    const interval = setInterval(() => {
+        fetch(`/api/convert_status?path=${encodeURIComponent(path)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'ready' && data.path) {
+                    clearInterval(interval);
+                    hideLoadingBar();
+                    showPdf(data.path);
+                } else if (data.status === 'error') {
+                    clearInterval(interval);
+                    hideLoadingBar();
+                    showViewerError(data.message || 'Conversion failed');
+                }
+            })
+            .catch(() => {
+                clearInterval(interval);
+                hideLoadingBar();
+                showViewerError('Lost connection');
+            });
+    }, 2000);
+}
+
+function showPdf(pdfPath) {
+    viewerLoading.style.display = 'none';
+    viewerFrame.style.display = 'block';
+    pdfViewer.src = `/view?path=${encodeURIComponent(pdfPath)}#zoom=page-fit`;
+}
+
+function showViewerError(message) {
+    viewerLoading.innerHTML = `
+        <div class="viewer-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <p>${message}</p>
+            <button onclick="viewerLoading.style.display='none'">Dismiss</button>
+        </div>`;
+}
+
+function closeViewer() {
+    currentFile = null;
+    pdfViewer.src = '';
+    viewerContent.style.display = 'none';
+    viewerPlaceholder.style.display = 'flex';
+    viewerLoading.style.display = 'none';
+    viewerLoading.innerHTML = `
+        <div class="loading-spinner">
+            <i class="fas fa-circle-notch fa-spin"></i>
+            <span>Preparing document...</span>
+        </div>
+        <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>`;
+
+    document.querySelectorAll('.file-card').forEach(c => c.classList.remove('selected'));
+
+    if (window.innerWidth < 768) {
+        document.getElementById('file-panel').classList.remove('hidden-mobile');
+        mobileBackBtn.classList.remove('visible');
+    }
+}
+
+// ===== Loading Bar Animation =====
+function simulateLoadingBar() {
+    const fill = document.getElementById('loading-bar-fill');
+    if (!fill) return;
+    fill.style.width = '0%';
+    fill.style.transition = 'none';
+    setTimeout(() => {
+        fill.style.transition = 'width 8s ease-in-out';
+        fill.style.width = '85%';
+    }, 50);
+}
+
+function hideLoadingBar() {
+    const fill = document.getElementById('loading-bar-fill');
+    if (!fill) return;
+    fill.style.transition = 'width 0.3s ease';
+    fill.style.width = '100%';
+    setTimeout(() => { fill.style.width = '0%'; }, 400);
+}
+
+// ===== Viewer Toolbar =====
+document.getElementById('viewer-close').addEventListener('click', closeViewer);
+
+document.getElementById('viewer-open-external').addEventListener('click', () => {
+    if (currentFile) fetch(`/open?path=${encodeURIComponent(currentFile.path)}`);
+});
+
+document.getElementById('viewer-fullscreen').addEventListener('click', () => {
+    const el = viewerPanel;
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+});
+
+document.getElementById('viewer-zoom-in').addEventListener('click', () => {
+    zoomLevel = Math.min(zoomLevel + 25, 300);
+    pdfViewer.src = pdfViewer.src.replace(/zoom=[^&]*/, `zoom=${zoomLevel}`);
+});
+
+document.getElementById('viewer-zoom-out').addEventListener('click', () => {
+    zoomLevel = Math.max(zoomLevel - 25, 50);
+    pdfViewer.src = pdfViewer.src.replace(/zoom=[^#]*/, `zoom=${zoomLevel}`);
+});
+
+// Prev/Next file navigation
+document.getElementById('viewer-prev').addEventListener('click', () => navigateFile(-1));
+document.getElementById('viewer-next').addEventListener('click', () => navigateFile(1));
+
+function navigateFile(dir) {
+    if (!currentFile || currentFileList.length === 0) return;
+    const currentIdx = currentFileList.findIndex(c => c.dataset.path === currentFile.path);
+    if (currentIdx === -1) return;
+    const nextIdx = currentIdx + dir;
+    if (nextIdx >= 0 && nextIdx < currentFileList.length) {
+        handleFileClick(currentFileList[nextIdx]);
+    }
+}
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') navigateFile(-1);
+    if (e.key === 'ArrowRight') navigateFile(1);
+    if (e.key === 'Escape') closeViewer();
+});
+
+// ===== Search =====
+searchBtn.addEventListener('click', doSearch);
+searchInput.addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(); });
+searchInput.addEventListener('input', () => {
+    clearSearchBtn.style.display = searchInput.value ? 'flex' : 'none';
+});
+clearSearchBtn.addEventListener('click', clearSearch);
+
+function doSearch() {
+    const query = searchInput.value.trim();
+    if (!query) return;
+
+    isSearching = true;
+    searchInfo.style.display = 'flex';
+    searchQueryDisplay.textContent = `"${query}"`;
+    searchResults.style.display = '';
+    fileGrid.style.display = 'none';
+    searchResults.innerHTML = '<div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Searching...</div>';
+
+    fetch(`/search?q=${encodeURIComponent(query)}`)
+        .then(r => r.json())
+        .then(data => {
+            searchResultsCount.textContent = `${data.length} result${data.length !== 1 ? 's' : ''}`;
+            renderSearchResults(data);
+            rebuildFileList();
+        })
+        .catch(err => {
+            console.error(err);
+            searchResults.innerHTML = '<p class="error-msg">Search failed.</p>';
+        });
+}
+
+function renderSearchResults(results) {
+    if (results.length === 0) {
+        searchResults.innerHTML = `
+            <div class="no-results">
+                <i class="fas fa-search"></i>
+                <h3>No results found</h3>
+            </div>`;
+        return;
+    }
+
+    const grouped = {};
+    results.forEach(file => {
+        if (!grouped[file.folder]) grouped[file.folder] = {};
+        if (!grouped[file.folder][file.subfolder]) grouped[file.folder][file.subfolder] = [];
+        grouped[file.folder][file.subfolder].push(file);
+    });
+
+    let html = '';
+    for (const folder in grouped) {
+        const color = getFolderColor(folder);
+        const folderTitle = folder.replace(/-/g, ' ').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        const totalInFolder = Object.values(grouped[folder]).reduce((s, a) => s + a.length, 0);
+
+        html += `
+            <div class="folder-section" data-folder="${folder}">
+                <div class="folder-header-main" style="border-left-color:${color}">
+                    <h2>
+                        <span class="folder-dot" style="background:${color}"></span>
+                        ${folderTitle}
+                        <span class="file-count">(${totalInFolder})</span>
+                    </h2>
+                </div>`;
+
+        for (const subfolder in grouped[folder]) {
+            const files = grouped[folder][subfolder];
+            if (subfolder) {
+                const subTitle = subfolder.replace(/-/g, ' ').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                html += `
+                    <div class="subfolder-header" style="--folder-color:${color}">
+                        <i class="fas fa-angle-right subfolder-arrow"></i>
+                        <span class="subfolder-label">${subTitle}</span>
+                        <span class="subfolder-count">${files.length}</span>
+                    </div>`;
             }
 
-            searchResults.innerHTML = html;
+            html += `<div class="file-grid-inner">`;
+            files.forEach(file => {
+                const matchLabel = file.match_type === 'content'
+                    ? '<span class="match-badge content-match"><i class="fas fa-file-alt"></i> Content</span>'
+                    : '<span class="match-badge name-match"><i class="fas fa-font"></i> Name</span>';
 
-            // Load thumbnails
-            searchResults.querySelectorAll('.search-thumb').forEach(thumb => {
-                const path = thumb.dataset.path;
-                fetch(`/thumb_for_path?path=${encodeURIComponent(path)}`)
-                    .then(r => r.json())
-                    .then(data => {
-                        thumb.innerHTML = data.url
-                            ? `<img src="${data.url}" alt="thumbnail" loading="lazy">`
-                            : `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
-                    })
-                    .catch(() => {
-                        thumb.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
-                    });
+                html += `
+                    <div class="file-card" data-path="${file.path}" data-name="${file.name}"
+                         data-folder="${folder}" data-subfolder="${file.subfolder}" data-ext="${file.ext}"
+                         onclick="handleFileClick(this)">
+                        <div class="card-thumb search-thumb" data-path="${file.path}">
+                            <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-name" title="${file.name}">${file.name}</div>
+                            <div class="card-meta">
+                                <span class="badge ext-${file.ext.toLowerCase()}">${file.ext}</span>
+                                <span class="file-size">${(file.size / 1024).toFixed(1)} KB</span>
+                                ${matchLabel}
+                            </div>
+                        </div>
+                    </div>`;
             });
+            html += `</div>`;
         }
+        html += `</div>`;
+    }
 
-        function clearSearch() {
-            isSearching = false;
-            searchInput.value = '';
-            clearSearchBtn.style.display = 'none';
-            searchInfo.style.display = 'none';
-            searchResults.style.display = 'none';
-            fileGrid.style.display = '';
-            filterByFolder(currentFolder);
-        }
+    searchResults.innerHTML = html;
 
-        function getFolderColor(folder) {
-            const btn = document.querySelector(`.nav-btn[data-folder="${folder}"]`);
-            return (btn && btn.dataset.color) ? btn.dataset.color : '#95a5a6';
-        }
+    // Load thumbnails for search results
+    searchResults.querySelectorAll('.search-thumb').forEach(thumb => {
+        const path = thumb.dataset.path;
+        fetch(`/thumb_for_path?path=${encodeURIComponent(path)}`)
+            .then(r => r.json())
+            .then(data => {
+                thumb.innerHTML = data.url
+                    ? `<img src="${data.url}" alt="thumbnail" loading="lazy">`
+                    : `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
+            })
+            .catch(() => {
+                thumb.innerHTML = `<div class="thumb-placeholder"><i class="fas fa-file"></i></div>`;
+            });
+    });
+}
 
-        // --- Open file ---
-        document.addEventListener('click', e => {
-            const btn = e.target.closest('.btn-open');
-            if (!btn) return;
-            const path = btn.dataset.path;
+function clearSearch() {
+    isSearching = false;
+    searchInput.value = '';
+    clearSearchBtn.style.display = 'none';
+    searchInfo.style.display = 'none';
+    searchResults.style.display = 'none';
+    fileGrid.style.display = '';
+    filterByFolder(currentFolder);
+    rebuildFileList();
+}
 
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening...';
-            btn.disabled = true;
-
-            fetch(`/open?path=${encodeURIComponent(path)}`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status === 'ok') {
-                        btn.innerHTML = '<i class="fas fa-check"></i> Opened';
-                        setTimeout(() => {
-                            btn.innerHTML = '<i class="fas fa-external-link-alt"></i> Open';
-                            btn.disabled = false;
-                        }, 2000);
-                    } else {
-                        btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Error';
-                        btn.disabled = false;
-                    }
-                })
-                .catch(() => {
-                    btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Error';
-                    btn.disabled = false;
-                });
-        });
-    </script>
+function getFolderColor(folder) {
+    const btn = document.querySelector(`.nav-btn[data-folder="${folder}"]`);
+    return (btn && btn.dataset.color) ? btn.dataset.color : '#95a5a6';
+}
+</script>
 </body>
 </html>
