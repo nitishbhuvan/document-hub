@@ -409,29 +409,28 @@ header h1 {
 /* ===== File Grid ===== */
 .file-grid-inner {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
     padding: 8px 0 2px;
     transition: all 0.2s ease;
 }
 
 /* Thumbnail size variants */
 body.size-sm .file-grid-inner {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 8px;
 }
-body.size-sm .card-thumb { height: 60px; }
-body.size-sm .card-name { font-size: 0.72em; }
-body.size-sm .card-meta { display: none; }
+body.size-sm .card-thumb { height: 80px; }
+body.size-sm .card-name { font-size: 0.78em; }
 body.size-sm .file-card { border-radius: 8px; }
 
 body.size-lg .file-grid-inner {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
 }
-body.size-lg .card-thumb { height: 150px; }
-body.size-lg .card-name { font-size: 0.9em; }
-body.size-lg .file-card { border-radius: 12px; }
+body.size-lg .card-thumb { height: 180px; }
+body.size-lg .card-name { font-size: 0.95em; }
+body.size-lg .file-card { border-radius: 14px; }
 
 /* ===== File Card ===== */
 .file-card {
@@ -453,7 +452,7 @@ body.size-lg .file-card { border-radius: 12px; }
 
 .card-thumb {
     width: 100%;
-    height: 100px;
+    height: 120px;
     background: #f1f5f9;
     display: flex;
     align-items: center;
@@ -583,21 +582,21 @@ footer {
     .viewer-toolbar { padding: 6px 8px; min-height: 42px; }
     .viewer-btn { width: 38px; height: 38px; }
 
-    .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-    .card-thumb { height: 80px; }
+    .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .card-thumb { height: 90px; }
 
     /* Size overrides on mobile */
-    body.size-sm .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)) !important; }
-    body.size-sm .card-thumb { height: 50px !important; }
-    body.size-lg .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
-    body.size-lg .card-thumb { height: 100px !important; }
+    body.size-sm .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)) !important; }
+    body.size-sm .card-thumb { height: 65px !important; }
+    body.size-lg .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important; }
+    body.size-lg .card-thumb { height: 130px !important; }
 
     footer { display: none; }
 }
 
 /* Small phones */
 @media (max-width: 380px) {
-    .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
-    .card-thumb { height: 70px; }
+    .file-grid-inner { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    .card-thumb { height: 80px; }
     .nav-btn { padding: 5px 8px; font-size: 0.7em; }
 }
