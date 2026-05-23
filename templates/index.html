@@ -17,8 +17,20 @@
         <i class="fas fa-book-open logo-icon"></i>
         <h1>Document Hub</h1>
         <div class="header-tools">
+            <!-- Thumbnail size toggle -->
+            <div class="size-toggle" id="size-toggle" title="Thumbnail size">
+                <button class="size-btn" data-size="sm" title="Small thumbnails">
+                    <i class="fas fa-th"></i>
+                </button>
+                <button class="size-btn active" data-size="md" title="Medium thumbnails">
+                    <i class="fas fa-th-large"></i>
+                </button>
+                <button class="size-btn" data-size="lg" title="Large thumbnails">
+                    <i class="fas fa-square"></i>
+                </button>
+            </div>
             <span id="total-files" class="header-stats">0</span>
-            <div class="open-mode-toggle" id="open-mode-toggle">
+            <!-- Open mode toggle -->
                 <span class="mode-label active" data-mode="browser">
                     <i class="fas fa-globe"></i><span class="label-text">Browser</span>
                 </span>
@@ -185,6 +197,7 @@ let openMode = localStorage.getItem('openMode') || 'browser';
 let currentFile = null;
 let currentFileList = [];
 let zoomLevel = 100;
+let thumbSize = localStorage.getItem('thumbSize') || 'md';
 
 // ===== DOM =====
 const searchInput = document.getElementById('search-input');
@@ -217,7 +230,22 @@ const mainLayout = document.getElementById('main-layout');
     updateOpenModeToggle();
     loadThumbnails();
     rebuildFileList();
+    applyThumbSize(thumbSize);
 })();
+
+// ===== Thumbnail Size Toggle =====
+function applyThumbSize(size) {
+    thumbSize = size;
+    localStorage.setItem('thumbSize', size);
+    document.body.classList.remove('size-sm', 'size-md', 'size-lg');
+    document.body.classList.add('size-' + size);
+    document.querySelectorAll('.size-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.size === size);
+    });
+}
+document.querySelectorAll('.size-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyThumbSize(btn.dataset.size));
+});
 
 // ===== Open Mode Toggle =====
 function updateOpenModeToggle() {
