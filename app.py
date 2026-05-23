@@ -219,6 +219,8 @@ def extract_text(file_path):
     return text.lower()
 
 
+import time
+
 @app.route('/')
 def index():
     tree = walk_study_dir()
@@ -228,7 +230,8 @@ def index():
     for tf, subs in tree.items():
         folder_totals[tf] = sum(len(files) for files in subs.values())
     return render_template('index.html', tree=tree, top_folders=top_folders,
-                           folder_colors=folder_colors, folder_totals=folder_totals)
+                           folder_colors=folder_colors, folder_totals=folder_totals,
+                           cache_bust=int(time.time()))
 
 
 @app.route('/search')
