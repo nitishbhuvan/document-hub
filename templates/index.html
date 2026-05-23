@@ -50,147 +50,131 @@
     </div>
 </nav>
 
-<!-- ===== Main Content: Split Pane ===== -->
-<main class="split-layout" id="main-layout">
+<!-- ===== Main Content ===== -->
+<main id="main-layout">
 
-    <!-- Left: File List Panel -->
-    <aside class="file-panel" id="file-panel">
-        <div class="panel-inner">
-            <!-- Search info bar -->
-            <div id="search-info" class="search-info" style="display:none;">
-                <span id="search-results-count"></span>
-                <span id="search-query-display"></span>
-            </div>
+    <!-- File List (full width initially) -->
+    <div class="file-panel" id="file-panel">
+        <!-- Search info bar -->
+        <div id="search-info" class="search-info" style="display:none;">
+            <span id="search-results-count"></span>
+            <span id="search-query-display"></span>
+        </div>
 
-            <!-- File grid -->
-            <div id="file-grid">
-                {% for top_folder in top_folders %}
-                {% set color = folder_colors[top_folder] %}
-                {% set subfolders = tree[top_folder] %}
-                <div class="folder-section" data-folder="{{ top_folder }}" id="section-{{ top_folder }}">
-                    <div class="folder-header-main" style="border-left-color:{{ color }}"
-                         onclick="toggleSection('{{ top_folder }}')">
-                        <h2>
-                            <span class="folder-dot" style="background:{{ color }}"></span>
-                            {{ top_folder.replace('-', ' ').replace('_', ' ').title() }}
-                            <span class="file-count">({{ folder_totals[top_folder] }})</span>
-                            <i class="fas fa-chevron-down toggle-icon" id="toggle-{{ top_folder }}"></i>
-                        </h2>
+        <!-- File grid -->
+        <div id="file-grid">
+            {% for top_folder in top_folders %}
+            {% set color = folder_colors[top_folder] %}
+            {% set subfolders = tree[top_folder] %}
+            <div class="folder-section" data-folder="{{ top_folder }}" id="section-{{ top_folder }}">
+                <div class="folder-header-main" style="border-left-color:{{ color }}"
+                     onclick="toggleSection('{{ top_folder }}')">
+                    <h2>
+                        <span class="folder-dot" style="background:{{ color }}"></span>
+                        {{ top_folder.replace('-', ' ').replace('_', ' ').title() }}
+                        <span class="file-count">({{ folder_totals[top_folder] }})</span>
+                        <i class="fas fa-chevron-down toggle-icon" id="toggle-{{ top_folder }}"></i>
+                    </h2>
+                </div>
+                <div class="folder-contents" id="contents-{{ top_folder }}">
+                    {% for subfolder in subfolders | sort %}
+                    {% set files = subfolders[subfolder] %}
+                    {% if subfolder %}
+                    <div class="subfolder-header" style="--folder-color:{{ color }}">
+                        <i class="fas fa-angle-right subfolder-arrow"></i>
+                        <span class="subfolder-label">{{ subfolder.replace('-', ' ').replace('_', ' ').title() }}</span>
+                        <span class="subfolder-count">{{ files | length }}</span>
                     </div>
-                    <div class="folder-contents" id="contents-{{ top_folder }}">
-                        {% for subfolder in subfolders | sort %}
-                        {% set files = subfolders[subfolder] %}
-                        {% if subfolder %}
-                        <div class="subfolder-header" style="--folder-color:{{ color }}">
-                            <i class="fas fa-angle-right subfolder-arrow"></i>
-                            <span class="subfolder-label">{{ subfolder.replace('-', ' ').replace('_', ' ').title() }}</span>
-                            <span class="subfolder-count">{{ files | length }}</span>
-                        </div>
-                        {% endif %}
-                        <div class="file-grid-inner">
-                            {% for file in files %}
-                            <div class="file-card" data-path="{{ file.path }}" data-name="{{ file.name }}"
-                                 data-folder="{{ top_folder }}" data-subfolder="{{ file.subfolder }}"
-                                 data-ext="{{ file.ext }}" onclick="handleFileClick(this)">
-                                <div class="card-thumb">
-                                    <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
-                                </div>
-                                <div class="card-body">
-                                    <div class="card-name" title="{{ file.name }}">{{ file.name }}</div>
-                                    <div class="card-meta">
-                                        <span class="badge ext-{{ file.ext | lower }}">{{ file.ext }}</span>
-                                        <span class="file-size">{{ "%.1f" | format(file.size / 1024) }} KB</span>
-                                    </div>
+                    {% endif %}
+                    <div class="file-grid-inner">
+                        {% for file in files %}
+                        <div class="file-card" data-path="{{ file.path }}" data-name="{{ file.name }}"
+                             data-folder="{{ top_folder }}" data-subfolder="{{ file.subfolder }}"
+                             data-ext="{{ file.ext }}" onclick="handleFileClick(this)">
+                            <div class="card-thumb">
+                                <div class="thumb-loading"><i class="fas fa-spinner fa-spin"></i></div>
+                            </div>
+                            <div class="card-body">
+                                <div class="card-name" title="{{ file.name }}">{{ file.name }}</div>
+                                <div class="card-meta">
+                                    <span class="badge ext-{{ file.ext | lower }}">{{ file.ext }}</span>
+                                    <span class="file-size">{{ "%.1f" | format(file.size / 1024) }} KB</span>
                                 </div>
                             </div>
-                            {% endfor %}
                         </div>
                         {% endfor %}
-                        {% if not subfolders %}
-                        <div class="empty-folder">
-                            <i class="fas fa-folder-open"></i>
-                            <p>No documents in <strong>{{ top_folder }}</strong>.</p>
-                        </div>
-                        {% endif %}
                     </div>
+                    {% endfor %}
+                    {% if not subfolders %}
+                    <div class="empty-folder">
+                        <i class="fas fa-folder-open"></i>
+                        <p>No documents in <strong>{{ top_folder }}</strong>.</p>
+                    </div>
+                    {% endif %}
                 </div>
-                {% endfor %}
-                {% if not top_folders %}
-                <div class="empty-state">
-                    <i class="fas fa-folder-open"></i>
-                    <h3>No folders found</h3>
-                    <p>Create folders inside <strong>study/</strong> and add documents.</p>
-                </div>
-                {% endif %}
             </div>
+            {% endfor %}
+            {% if not top_folders %}
+            <div class="empty-state">
+                <i class="fas fa-folder-open"></i>
+                <h3>No folders found</h3>
+                <p>Create folders inside <strong>study/</strong> and add documents.</p>
+            </div>
+            {% endif %}
+        </div>
 
-            <!-- Search results -->
-            <div id="search-results" style="display:none;"></div>
-        </div>
-    </aside>
+        <!-- Search results -->
+        <div id="search-results" style="display:none;"></div>
+    </div>
 
-    <!-- Right: Viewer Panel -->
-    <section class="viewer-panel" id="viewer-panel">
-        <div class="viewer-placeholder" id="viewer-placeholder">
-            <i class="fas fa-file-alt"></i>
-            <p>Select a file to view it here</p>
-            <span class="placeholder-hint">Works on any device via browser</span>
-        </div>
-        <div class="viewer-content" id="viewer-content" style="display:none;">
-            <!-- Viewer toolbar -->
-            <div class="viewer-toolbar" id="viewer-toolbar">
-                <div class="viewer-file-info">
-                    <span class="viewer-file-name" id="viewer-file-name"></span>
-                    <span class="viewer-file-meta" id="viewer-file-meta"></span>
-                </div>
-                <div class="viewer-actions">
-                    <button class="viewer-btn" id="viewer-prev" title="Previous file (←)">
-                        <i class="fas fa-chevron-left"></i>
-                    </button>
-                    <span class="viewer-page-info" id="viewer-page-info" style="display:none;">
-                        <input type="number" id="viewer-page-input" min="1" value="1"> / <span id="viewer-page-total">1</span>
-                    </span>
-                    <button class="viewer-btn" id="viewer-next" title="Next file (→)">
-                        <i class="fas fa-chevron-right"></i>
-                    </button>
-                    <button class="viewer-btn" id="viewer-zoom-out" title="Zoom out">
-                        <i class="fas fa-search-minus"></i>
-                    </button>
-                    <button class="viewer-btn" id="viewer-zoom-in" title="Zoom in">
-                        <i class="fas fa-search-plus"></i>
-                    </button>
-                    <button class="viewer-btn" id="viewer-fullscreen" title="Fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                    <button class="viewer-btn" id="viewer-open-external" title="Open in device app">
-                        <i class="fas fa-external-link-alt"></i>
-                    </button>
-                    <button class="viewer-btn viewer-close" id="viewer-close" title="Close viewer">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
+    <!-- Viewer Panel (hidden until a file is selected) -->
+    <div class="viewer-panel" id="viewer-panel">
+        <div class="viewer-toolbar" id="viewer-toolbar">
+            <div class="viewer-back" id="viewer-back" onclick="closeViewer()">
+                <i class="fas fa-arrow-left"></i>
+                <span>Back</span>
             </div>
-            <!-- Conversion loading state -->
-            <div class="viewer-loading" id="viewer-loading" style="display:none;">
-                <div class="loading-spinner">
-                    <i class="fas fa-circle-notch fa-spin"></i>
-                    <span>Preparing document...</span>
-                </div>
-                <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>
+            <div class="viewer-file-info">
+                <span class="viewer-file-name" id="viewer-file-name"></span>
+                <span class="viewer-file-meta" id="viewer-file-meta"></span>
             </div>
-            <!-- PDF viewer iframe -->
-            <div class="viewer-frame" id="viewer-frame">
-                <iframe id="pdf-viewer" src="" title="Document viewer"></iframe>
+            <div class="viewer-actions">
+                <button class="viewer-btn" id="viewer-prev" title="Previous (←)">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <button class="viewer-btn" id="viewer-next" title="Next (→)">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+                <button class="viewer-btn" id="viewer-zoom-out" title="Zoom out">
+                    <i class="fas fa-search-minus"></i>
+                </button>
+                <button class="viewer-btn" id="viewer-zoom-in" title="Zoom in">
+                    <i class="fas fa-search-plus"></i>
+                </button>
+                <button class="viewer-btn" id="viewer-fullscreen" title="Fullscreen">
+                    <i class="fas fa-expand"></i>
+                </button>
+                <button class="viewer-btn" id="viewer-open-external" title="Open in device">
+                    <i class="fas fa-external-link-alt"></i>
+                </button>
+                <button class="viewer-btn" id="viewer-close" title="Close (Esc)">
+                    <i class="fas fa-times"></i>
+                </button>
             </div>
         </div>
-    </section>
+        <div class="viewer-loading" id="viewer-loading" style="display:none;">
+            <div class="loading-spinner">
+                <i class="fas fa-circle-notch fa-spin"></i>
+                <span>Preparing document...</span>
+            </div>
+            <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>
+        </div>
+        <div class="viewer-frame" id="viewer-frame">
+            <iframe id="pdf-viewer" src="" title="Document viewer"></iframe>
+        </div>
+    </div>
 
 </main>
-
-<!-- ===== Mobile Back Button (shown when viewer is active) ===== -->
-<button class="mobile-back-btn" id="mobile-back" onclick="closeViewer()">
-    <i class="fas fa-arrow-left"></i> Back to files
-</button>
 
 <!-- ===== Footer ===== -->
 <footer>
@@ -222,14 +206,12 @@ const headerStats = document.getElementById('total-files');
 const navBtns = document.querySelectorAll('.nav-btn');
 const openModeToggle = document.getElementById('open-mode-toggle');
 const viewerPanel = document.getElementById('viewer-panel');
-const viewerPlaceholder = document.getElementById('viewer-placeholder');
-const viewerContent = document.getElementById('viewer-content');
 const viewerLoading = document.getElementById('viewer-loading');
 const viewerFrame = document.getElementById('viewer-frame');
 const pdfViewer = document.getElementById('pdf-viewer');
 const viewerFileName = document.getElementById('viewer-file-name');
 const viewerFileMeta = document.getElementById('viewer-file-meta');
-const mobileBackBtn = document.getElementById('mobile-back');
+const mainLayout = document.getElementById('main-layout');
 
 // ===== Init =====
 (function init() {
@@ -364,17 +346,10 @@ function handleFileClick(card) {
 function openInViewer(path, name, ext) {
     currentFile = { path, name, ext };
 
-    // Show viewer panel
-    viewerPlaceholder.style.display = 'none';
-    viewerContent.style.display = 'flex';
+    // Show viewer, switch to split layout
+    mainLayout.classList.add('viewer-open');
     viewerFileName.textContent = name;
     viewerFileMeta.textContent = ext;
-
-    // On mobile, show back button and hide file panel
-    if (window.innerWidth < 768) {
-        document.getElementById('file-panel').classList.add('hidden-mobile');
-        mobileBackBtn.classList.add('visible');
-    }
 
     // Check if it's already a PDF
     if (ext.toLowerCase() === 'pdf') {
@@ -394,7 +369,6 @@ function openInViewer(path, name, ext) {
             } else if (data.status === 'converting') {
                 pollConversion(path);
             } else {
-                // Start conversion
                 startConversion(path);
             }
         })
@@ -472,8 +446,7 @@ function showViewerError(message) {
 function closeViewer() {
     currentFile = null;
     pdfViewer.src = '';
-    viewerContent.style.display = 'none';
-    viewerPlaceholder.style.display = 'flex';
+    mainLayout.classList.remove('viewer-open');
     viewerLoading.style.display = 'none';
     viewerLoading.innerHTML = `
         <div class="loading-spinner">
@@ -483,11 +456,6 @@ function closeViewer() {
         <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>`;
 
     document.querySelectorAll('.file-card').forEach(c => c.classList.remove('selected'));
-
-    if (window.innerWidth < 768) {
-        document.getElementById('file-panel').classList.remove('hidden-mobile');
-        mobileBackBtn.classList.remove('visible');
-    }
 }
 
 // ===== Loading Bar Animation =====
